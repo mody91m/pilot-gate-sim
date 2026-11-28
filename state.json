@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "project": "pilot-gate-sim",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "unit tests pass",
+      "deps": [],
+      "status": "RUNNING",
+      "cmd": "node --test tests/calc.test.js",
+      "maxAttempts": 3,
+      "attempts": 1,
+      "history": []
+    },
+    {
+      "id": "T2",
+      "title": "gate tests pass",
+      "deps": [
+        "T1"
+      ],
+      "status": "PENDING",
+      "cmd": "node --test tests-gate/gate.test.js",
+      "maxAttempts": 3
+    }
+  ]
+}
