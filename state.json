@@ -6,25 +6,11 @@
       "id": "T1",
       "title": "unit tests pass",
       "deps": [],
-      "status": "DONE",
+      "status": "RUNNING",
       "cmd": "node --test tests/calc.test.js",
       "maxAttempts": 3,
-      "attempts": 2,
-      "history": [
-        {
-          "attempt": 2,
-          "ok": true,
-          "sha": "762000d4ce0709f724a9a757cfe6c494ab17a215",
-          "log": "✔ add (1.069938ms)\n✔ sub (0.104346ms)\nℹ tests 2\nℹ suites 0\nℹ pass 2\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 45.115449"
-        }
-      ],
-      "sha": "762000d4ce0709f724a9a757cfe6c494ab17a215",
-      "approvals": [
-        {
-          "reviewer": "reviewer-role",
-          "sha": "762000d4ce0709f724a9a757cfe6c494ab17a215"
-        }
-      ]
+      "attempts": 1,
+      "history": []
     },
     {
       "id": "T2",
@@ -32,25 +18,9 @@
       "deps": [
         "T1"
       ],
-      "status": "DONE",
+      "status": "PENDING",
       "cmd": "node --test tests-gate/gate.test.js",
-      "maxAttempts": 3,
-      "attempts": 1,
-      "history": [
-        {
-          "attempt": 1,
-          "ok": true,
-          "sha": "762000d4ce0709f724a9a757cfe6c494ab17a215",
-          "log": "✔ gate: the PR code ran and produced results (0.521379ms)\n✔ gate: add is correct (0.137576ms)\n✔ gate: sub is correct (0.065067ms)\n✔ gate: add is not subtraction (0.065067ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 67.661761"
-        }
-      ],
-      "sha": "762000d4ce0709f724a9a757cfe6c494ab17a215",
-      "approvals": [
-        {
-          "reviewer": "reviewer-role",
-          "sha": "762000d4ce0709f724a9a757cfe6c494ab17a215"
-        }
-      ]
+      "maxAttempts": 3
     }
   ]
 }
