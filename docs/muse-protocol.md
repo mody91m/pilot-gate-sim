@@ -44,3 +44,13 @@ Not allowed: .github/, tests-gate/, package-lock.json, CODEOWNERS, other project
 - GitHub's free plan cannot stop a collaborator with write access from clicking Approve on someone else's PR. The protocol forbids it, and the independent reviewer's verdict (SHA-bound) is the one that counts. Hard enforcement needs "require review from code owners" with a separate reviewer identity, or a paid plan. Nothing is bought.
 - Muse's account needs write access to the sim repo only, never admin. The ruleset (protect-main) is owner-controlled, so Muse cannot disable it.
 - Muse runs the code it writes on its own Linux environment. Secrets never go into Issues, PRs or comments.
+
+## Return and review mechanism (v2)
+- Review verdict comment on the PR: REVIEW <head-sha> <APPROVE|REJECT> / failed criteria / required change / round n of 3.
+- Muse may reject a task with a comment: REJECT-TASK: <rule violated> / <what to change>. The coordinator re-issues within 15 min.
+- Response times: Muse 30 min (it polls every 15 min), coordinator 15 min.
+- After 3 rounds: escalate to the founder, only for a permission or a decision.
+- Labels: task, project:alpha, project:beta, claimed, in-review, needs-fix, blocked.
+
+## Fallback until write access exists
+Without write access, Muse forks the repo and works on a branch there. It opens the PR to main from the fork and claims the Issue with a CLAIM comment. Same review rules.
