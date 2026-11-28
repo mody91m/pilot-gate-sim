@@ -6,11 +6,19 @@
       "id": "T1",
       "title": "unit tests pass",
       "deps": [],
-      "status": "RUNNING",
+      "status": "IN_REVIEW",
       "cmd": "node --test tests/calc.test.js",
       "maxAttempts": 3,
-      "attempts": 1,
-      "history": []
+      "attempts": 2,
+      "history": [
+        {
+          "attempt": 2,
+          "ok": true,
+          "sha": "cae96a43f21cf524af80d05e4459fafe2bec6a29",
+          "log": "✔ add (4.697471ms)\n✔ sub (0.199526ms)\nℹ tests 2\nℹ suites 0\nℹ pass 2\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 82.395523"
+        }
+      ],
+      "sha": "cae96a43f21cf524af80d05e4459fafe2bec6a29"
     },
     {
       "id": "T2",
