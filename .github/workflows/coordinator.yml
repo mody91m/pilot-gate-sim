@@ -1,0 +1,93 @@
+# coordinator.yml rev2 DRAFT. SINGLE-IDENTITY, PROCEDURAL: the author, the coordinator and the verdict poster may share one GitHub account in this test repo; the verdict is a SHA-bound procedural record, not independent approval. Test repo only, no secrets.
+# DESIGN, not in repo until reviewed. Dry-run: logs the decision, never merges, until DRY_RUN is set to 'false' by a reviewed commit.
+name: coordinator
+on:
+  workflow_run:
+    workflows: ["ci"]          # existing test workflow (check name "ci / test"); renaming it disables this trigger
+    types: [completed]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr: { description: "PR number", required: true }
+permissions: {}
+concurrency:
+  group: coordinator
+  cancel-in-progress: false
+env:
+  DRY_RUN: "true"
+  ENGINEER_ID: "283578283"   # engmoomosa-jpg
+  COORD_ID: "263805265"      # mody91m; ALSO an allowed PR author (test repo only). Duplicated in the job if: below, keep both in sync.
+jobs:
+  decide:
+    # early exit for strangers: a comment must come from the allowlisted numeric id and type User
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && github.event.comment.user.id == 263805265 && github.event.comment.user.type == 'User')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write        # merge
+      pull-requests: write   # merge
+      checks: read
+    steps:
+      - name: Decide (never checks out or runs PR code)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          WR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_PR: ${{ github.event.inputs.pr }}
+        run: |
+          set -euo pipefail
+          # note: trust in the check name "test" rests on the .github forbidden-path gate below staying intact
+          fail() { echo "REFUSED: $1"; exit 0; }
+          # 1. which PR
+          case "$EVENT" in
+            issue_comment) PR="$ISSUE_NUMBER" ;;
+            workflow_dispatch) PR="$DISPATCH_PR" ;;
+            workflow_run) PR=$(gh api "repos/$REPO/commits/$WR_HEAD_SHA/pulls" --jq '.[0].number // empty' 2>/dev/null || true); [ -n "$PR" ] || fail "no PR for sha" ;;
+          esac
+          [[ "$PR" =~ ^[0-9]+$ ]] || fail "bad PR number"
+          J=$(gh api "repos/$REPO/pulls/$PR")
+          [ "$(jq -r .state <<<"$J")" = open ] || fail "not open"
+          [ "$(jq -r .base.ref <<<"$J")" = "$(gh api repos/$REPO --jq .default_branch)" ] || fail "base not default"
+          [ "$(jq -r .head.repo.full_name <<<"$J")" = "$REPO" ] || fail "fork PR"
+          AUTH=$(jq -r .user.id <<<"$J"); { [ "$AUTH" = "$ENGINEER_ID" ] || [ "$AUTH" = "$COORD_ID" ]; } || fail "author not allowlisted"
+          HEAD=$(jq -r .head.sha <<<"$J")
+          [[ "$HEAD" =~ ^[0-9a-f]{40}$ ]] || fail "bad head sha"
+          # 2. check-run: name AND app id 15368 AND head sha
+          OK=$(gh api --paginate "repos/$REPO/commits/$HEAD/check-runs?per_page=100&filter=latest" --jq '.check_runs[]|select(.name=="test" and .app.id==15368 and .conclusion=="success")|.id' | wc -l)
+          [ "$OK" -ge 1 ] || fail "no successful test check-run for head"
+          # 3. verdicts for exactly this SHA and PR: full-body regex, allowlisted numeric id, unedited, not deleted
+          V=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[]|select(.user.id=='"$COORD_ID"' and .user.type=="User")|[.id,.created_at,.updated_at,.body]|@json')
+          # Verdict format (single line, fully anchored, nothing else in the body):
+          #   REVIEW <PR#> <40hex head> APPROVE <reviewer_run_id> <author_run_id>
+          # run ids are digits and must differ. Anything else that starts with "REVIEW <PR#> <HEAD>" blocks.
+          APPROVE=0; OTHER=0
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            body=$(jq -r '.[3]' <<<"$line"); cr=$(jq -r '.[1]' <<<"$line"); up=$(jq -r '.[2]' <<<"$line")
+            if [[ "$body" =~ ^REVIEW\ $PR\ $HEAD(\ |$) ]]; then
+              if [ "$cr" != "$up" ]; then OTHER=$((OTHER+1)); continue; fi
+              if jq -e --arg pr "$PR" --arg h "$HEAD" '.[3]|test("\\AREVIEW "+$pr+" "+$h+" APPROVE [0-9]+ [0-9]+\\z")' <<<"$line" >/dev/null \
+                 && [[ "$body" =~ APPROVE\ ([0-9]+)\ ([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
+                APPROVE=$((APPROVE+1)); echo "verdict comment id: $(jq -r '.[0]' <<<"$line")"
+              else
+                OTHER=$((OTHER+1))
+              fi
+            fi
+          done <<<"$V"
+          [ "$OTHER" -eq 0 ] || fail "REJECT or edited verdict present for head"
+          [ "$APPROVE" -eq 1 ] || fail "need exactly one APPROVE for head (found $APPROVE)"
+          # 4. forbidden files: paginate, fail closed at >=3000, check filename AND previous_filename
+          N=$(jq -r .changed_files <<<"$J"); [ "$N" -lt 3000 ] || fail "too many files"
+          gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[]|.filename, (.previous_filename // empty)' > /tmp/files.txt
+          [ "$(wc -l < /tmp/files.txt)" -ge 1 ] || fail "empty file list"
+          if grep -Eq '^(\.github/|docs/OPERATING\.md$|package\.json$|package-lock\.json$|CODEOWNERS$|docs/CODEOWNERS$|tests-gate/|engine/)' /tmp/files.txt; then fail "forbidden file touched"; fi
+          # 5. re-read head right before merge
+          [ "$(gh api repos/$REPO/pulls/$PR --jq .head.sha)" = "$HEAD" ] || fail "head moved"
+          echo "DECISION: PR $PR head $HEAD would be merged (APPROVE=1, test ok, files ok)"
+          if [ "$DRY_RUN" = "true" ]; then echo "DRY RUN: no merge"; exit 0; fi
+          gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$HEAD"
