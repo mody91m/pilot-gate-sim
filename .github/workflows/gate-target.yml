@@ -2,6 +2,9 @@ name: gate-target
 
 # Runs from the BASE branch (pull_request_target). The pull request cannot
 # change this file, the gate tests, or anything else this job executes.
+# The bot-approve job (review) was removed: GitHub does not allow Actions to
+# approve pull requests here, so it could only fail. Verdicts are the
+# SHA-bound comments read by coordinator.yml (docs/OPERATING.md section 8).
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
@@ -41,18 +44,3 @@ jobs:
 
       - name: Gate tests from the base, run against the PR code
         run: APP_DIR=/tmp/pr-code node --test tests-gate/gate.test.js
-
-  # Reviewer role: the github-actions app approves ONLY if the gate passed for
-  # this exact head commit. A new commit dismisses the approval (ruleset rule)
-  # and re-runs this workflow.
-  review:
-    needs: enforce
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Approve this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr review ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --approve --body "gate passed at ${{ github.event.pull_request.head.sha }}"
