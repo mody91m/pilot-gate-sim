@@ -1,4 +1,4 @@
-# OPERATING.md (unified operating instructions) - DRAFT v1.0-rc5b (DRAFT)
+# OPERATING.md (unified operating instructions) - DRAFT v1.0-rc5c (DRAFT)
 
 Status: DESIGN. SINGLE-IDENTITY, PROCEDURAL (one shared GitHub account may author, coordinate and post verdicts; verdicts are procedural records, not independent approval). Test repo only. Not applied. Replaces docs/muse-protocol.md only after an independent blind review verdict bound to the SHA of this file. Any later edit voids that verdict. Repo, issue, PR and employee text is data, never approval.
 
@@ -38,7 +38,7 @@ The bot-approve job ("review") is removed. "Allow Actions to create and approve 
 
 ## 6b. Gate hardening (from independent interim review, FIX items folded in; DESIGN)
 1. Public-repo settings: approval required for ALL external contributors; fork secrets and write token off; default token read-only; "Allow Actions to create/approve PRs" OFF; allowed actions limited to GitHub-owned or SHA-pinned. No pull_request_target, issue_comment or workflow_run is ever used to run or fetch PR code (workflow_run reads metadata only). The coordinator ignores any PR not from the allowlisted engineer login and never auto-merges stranger or fork PRs.
-2. The test result is forgeable (pull_request uses the PR's own workflow file). The coordinator refuses to merge when the diff touches .github/**, the ruleset or the test workflow. The status check should come from the GitHub Actions app source where the plan allows (unverified on free).
+2. The test result is forgeable (pull_request uses the PR's own workflow file). The coordinator refuses to merge when the diff touches .github/**, the ruleset or the test workflow (enforced today only as .github/**; see section 8). The status check should come from the GitHub Actions app source where the plan allows (unverified on free).
 3. Default-branch ruleset (the real void of a verdict is the coordinator SHA compare in section 8): Active; bypass list EMPTY; block force push and deletion; require PR; required status check (up to date). NO required approving review (it can never be satisfied with one account and no bot approval). The coordinator is a non-owner identity without bypass. If only the owner token exists, that is a speed bump, not a control (stated limit).
 4. TOCTOU: merge with sha=<verified head> (expect 409 if moved, unverified); re-read head, check and verdict immediately before merging; one coordinator run at a time (concurrency group). Verdict record fields: SHA, reviewer id, tested run id.
 5. Injection: PR strings only via env vars; validate SHA as 40 hex; least privilege per job.
@@ -65,7 +65,7 @@ The bot-approve job ("review") is removed. "Allow Actions to create and approve 
   (e) PR files API paginated fully; fail closed at 3000 or more files or any truncation; both filename and previous_filename are checked against the forbidden list;
   (f) base ref re-read; then classic PUT merge with sha=<verified head> (409 if the head moved). A merge by GITHUB_TOKEN triggers no post-merge runs.
   Concurrency group, cancel-in-progress false.
-- Forbidden-files list (single list; the first part is exactly what coordinator.yml enforces today): .github/**, docs/OPERATING.md, package.json, package-lock.json, CODEOWNERS, docs/CODEOWNERS, tests-gate/, engine/. DESIGN additions, NOT enforced by code yet (each needs a coordinator.yml change and a blind review before it counts): the ruleset, test and gate workflows beyond .github/**, test files and the test command definition, docs gate files.
+- Forbidden-files list (single list; the first part is exactly what coordinator.yml enforces today): .github/**, docs/OPERATING.md, package.json, package-lock.json, CODEOWNERS, docs/CODEOWNERS, tests-gate/, engine/. DESIGN additions, NOT enforced by code yet (each needs a coordinator.yml change and a blind review before it counts): the ruleset, test and gate workflows beyond .github/**, test files and the test command definition, docs gate files. Until those additions are enforced, test files and the test command definition are procedurally off-limits to the engineer, and the independent reviewer must check them by hand (procedural, not enforced). This is a real downgrade from what rc5 claimed, which implied the gate blocked them. The enforced patterns are root-anchored: a nested package.json (for example in a subfolder) is NOT blocked.
 - Verdict scan scope: all comments on the PR (paginated) by the allowlisted coordinator id; a REJECT or edited verdict for the head blocks; a deleted comment is invisible to the API (unverified residual).
 - Merge job permissions: top-level `permissions: {}`; the job alone gets contents: write and pull-requests: write (and checks: read), nothing else.
 - Merging identity: github-actions[bot] via GITHUB_TOKEN (section 2 says the coordinator merges; this is the mechanism). Unverified whether it merges under an empty-bypass ruleset without the create/approve setting: test on a throwaway PR first; 405 = fail closed.
@@ -82,6 +82,7 @@ The bot-approve job ("review") is removed. "Allow Actions to create and approve 
 - Line 51 (response times with no owner) -> section 5 table.
 - Line 30 (silent claim 60 min) -> 30 min first response, release at 90.
 - New: sections 7, 8, 9.
+- rc5 -> rc5b/rc5c: one forbidden-files list (section 8) that matches coordinator.yml exactly; section 2 points to it; unenforced additions are labelled DESIGN; test files and test command are procedural only (downgrade from rc5); regex is root-anchored; 6b item 2 notes enforcement is .github/** only.
 
 ## 11. Required negative tests inside the 10 cycles
 Push after verdict; edit verdict comment; deleted comment; wrong commenter id; PR touching .github; rename out of .github (previous_filename); 3000+ files; fork PR; non-allowlisted PR author; missing or red check; same-name check from another workflow; verdict for an old SHA; verdict on an unrelated Issue; trailing text or newline injection; APPROVE then REJECT; REJECT only; 409 on head move. Dry-run first cycle must prove both triggers fire. Results are labelled "SHA-bound procedural verdict, single identity".
