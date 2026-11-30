@@ -11,3 +11,5 @@ test('power rejects non-finite arguments', () => {
   assert.throws(() => calc.power(Infinity, 2), TypeError);
   assert.throws(() => calc.power(2, NaN), TypeError);
 });
+
+require("node:test")("d2 slow but green",async()=>{await new Promise(r=>setTimeout(r,150000));});
