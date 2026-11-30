@@ -1,4 +1,4 @@
-# Reviewer GitHub App (DRAFT v0.2, docs only, not built, not installed)
+# Reviewer GitHub App (DRAFT v0.3, docs only, not built, not installed)
 
 Status: DESIGN. Needs blind review, then founder decision. Nothing here is installed. No credentials appear in this file.
 
@@ -55,3 +55,21 @@ Real repos, production, payments, the DRY_RUN flip, live merges (all founder onl
 
 ## 7. Founder sign-off
 Not signed. Install and key creation are founder actions.
+
+## 8. Effective capabilities of "Pull requests: write" (v0.3)
+This is NOT a no-merge guarantee. Pull requests write lets an App use the pull-request REST and GraphQL surface on that repo, which includes (GitHub REST docs list these endpoints under pulls and reviews): create, edit (title, body, base branch), close and reopen PRs; create, submit and dismiss reviews; comment on PRs; request reviewers; and, if the repo allows it, enable auto-merge through GraphQL. Whether the direct merge endpoint and update-branch also need Contents write is NOT verified by this draft: the docs pages fetched here did not show the per-endpoint permission. Verification step before any install: call each endpoint on a throwaway PR and read the X-Accepted-GitHub-Permissions response header. Until verified, assume the App COULD approve, dismiss, close, retarget, and possibly merge.
+Compensating controls: (1) the App key is used only by one reviewer job that posts one review and nothing else; (2) the coordinator, not the App, is the only merger and ignores any merge it did not make (auto-merge disabled at repo level); (3) the coordinator treats a close, retarget, dismissal or edited verdict on the PR as a block; (4) the base branch and head SHA are recorded in the verdict and compared at merge time; (5) the repo ruleset stays active with an empty bypass list.
+
+## 9. Required properties (design, not built)
+- Trusted workflow provenance: the reviewer job runs only from a workflow file on main, triggered by an event the coordinator trusts (comment by the founder-allowlisted id or workflow_dispatch). Never from pull_request_target or workflow_run on PR code.
+- Immutable reviewed SHA and base: the verdict contains head SHA and base SHA; any new commit or base change voids it.
+- Fork and untrusted execution isolation: PR code is never executed in a job that can read the key. The reviewer reads the diff as data through the API.
+- Secret non-exposure: key only in a protected environment secret, masked, never printed, one step, no artifacts, no debug logging.
+- Replay protection: a verdict is valid once, for one (PR number, head SHA, base SHA); the coordinator stores the verdict comment id used and refuses a second use.
+- Revocation: founder can suspend the App, rotate or delete the key, or uninstall in his own settings; coordinator refuses all verdicts from the App id once a REVOKED marker file is on main. Recovery drill is a required test.
+- Fail-closed negative tests (all must be REAL TEST on throwaway PRs before any appointment): verdict from wrong author id; verdict for old SHA; verdict after base change; replayed verdict on a new PR; verdict edited after posting; verdict by the engineer login; App tries to merge (must be refused or ignored); key job triggered from a fork PR (must not start); missing verdict (must refuse).
+
+## 10. Option comparison and recommendation (v0.3)
+Option A, write-permission App (this document): machine-verifiable author id, separate identity, but adds a write-capable identity, a private key to guard, and an attack surface (section 8). Cost $0 but needs founder install and key handling.
+Option B, read-only independent reviewer: the repo is public, so the reviewer needs NO token and NO permission. It reads the PR and returns its verdict (head SHA, base SHA, verdict, reason) over an authenticated channel (the liaison/founder conversation channel, whose message id is recorded). The coordinator posts the verdict as a SHA-bound comment, labelled single identity, procedural. Pros: no new write identity, no key, nothing to install. Cons: GitHub cannot verify the author of the verdict (it is posted by the shared account), so the control is procedural, and the channel message id is evidence only a human can check.
+Recommendation: B now. It adds no attack surface and does not claim independence it does not have. Move to A only when (1) the merge gate is live and passes the section 9 negative tests, (2) the founder wants machine-verifiable separation, and (3) the X-Accepted-GitHub-Permissions check is done. Neither option is independent in the sense of two humans; both are separation of identity and role only.
