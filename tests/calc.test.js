@@ -13,3 +13,4 @@ test('power rejects non-finite arguments', () => {
 });
 
 require("node:test")("d2 slow but green",async()=>{await new Promise(r=>setTimeout(r,150000));});
+// d2 head 2
